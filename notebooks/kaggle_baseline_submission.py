@@ -27,13 +27,24 @@ import os
 
 import pandas as pd
 
-# %% Paths -- adjust COMP_DIR if Kaggle mounts the competition under a different slug.
-COMP_DIR = "/kaggle/input/rsna-knee-abnormality-detection"
-if not os.path.isdir(COMP_DIR):
+# %% Paths -- auto-locate train.csv rather than hardcoding a mount path, since Kaggle's
+# competition-data mount can be nested under /kaggle/input/competitions/<slug>/ rather
+# than directly under /kaggle/input/<slug>/.
+TRAIN_CSV = None
+for dirpath, _, filenames in os.walk("/kaggle/input"):
+    if "train.csv" in filenames:
+        TRAIN_CSV = os.path.join(dirpath, "train.csv")
+        break
+
+if TRAIN_CSV is not None:
+    COMP_DIR = os.path.dirname(TRAIN_CSV)
+else:
     # Fallback for local dry-run against the CSVs in this repo's data/ dir.
     COMP_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
+    TRAIN_CSV = os.path.join(COMP_DIR, "train.csv")
 
-TRAIN_CSV = os.path.join(COMP_DIR, "train.csv")
+print("Using competition data at:", COMP_DIR)
+
 TEST_CSV = os.path.join(COMP_DIR, "test.csv")
 SAMPLE_SUB_CSV = os.path.join(COMP_DIR, "sample_submission.csv")
 OUT_PATH = "submission.csv" if not os.path.isdir("/kaggle/working") else "/kaggle/working/submission.csv"
