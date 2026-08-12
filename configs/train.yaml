@@ -1,0 +1,25 @@
+data:
+  train_csv: data/train.csv
+  train_series_csv: data/train_series.csv
+  train_series_root: data/train_series
+  weak_labels_csv: data/weak_labels.csv
+  gold_weight: 1.0
+  weak_weight_scale: 1.0   # multiplied by per-study extraction confidence
+
+model:
+  backbone: resnet18
+  embed_dim: 512
+  n_slices: 24
+  max_series: 6
+
+training:
+  n_folds: 5
+  seed: 42
+  batch_size: 4
+  epochs: 30
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  group_col: null   # set to a scanner/site column once identified in DICOM metadata
+
+output:
+  checkpoint_dir: checkpoints/

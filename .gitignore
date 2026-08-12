@@ -1,0 +1,10 @@
+data/
+checkpoints/
+submission.csv
+*.pt
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+.ipynb_checkpoints/

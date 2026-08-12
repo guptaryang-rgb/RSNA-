@@ -1,0 +1,12 @@
+data:
+  test_csv: data/test.csv
+  test_series_csv: data/test_series.csv
+  test_series_root: data/test_series
+
+model:
+  n_slices: 24
+  max_series: 6
+  checkpoint_path: checkpoints/best_fold0.pt
+
+output:
+  submission_path: submission.csv

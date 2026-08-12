@@ -1,0 +1,8 @@
+# Placeholder for external public knee-MRI datasets (MRNet, fastMRI+, OAI, SKM-TEA).
+# These require a click-through research-use license, and whether that satisfies the
+# competition rules' "publicly available and equally accessible at no cost" bar for
+# External Data -- and whether it complicates the winners' CC-BY-NC 4.0 obligation -- was
+# an open question on the forum as of the last check. Keep disabled until the host rules
+# on the "Rules clarification: external knee-MRI datasets..." forum thread.
+enabled: false
+datasets: []
