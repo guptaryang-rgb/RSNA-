@@ -52,3 +52,12 @@ python scripts/train.py --config configs/train.yaml
 # 3. Export inference-ready weights + run the no-internet inference script
 python scripts/predict.py --config configs/inference.yaml --out submission.csv
 ```
+
+## Fastest path to a real leaderboard number
+
+`notebooks/kaggle_baseline_submission.py` is a Kaggle-notebook-ready plumbing check: it
+predicts each label's prevalence (measured on the 58 gold studies) as a constant for
+every test study, ignoring images entirely. It exists to validate the submission
+mechanics (no internet, correct `submission.csv` schema, runs clean on the real hidden
+test set) before the real image model is trained. Paste it into a Kaggle Notebook attached
+to the competition data and submit -- see the file's docstring for exact steps.
