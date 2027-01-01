@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="robots" content="noindex">
+<title>Lane Shadow</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23101416'/><path d='M12 5 6 27M20 5l6 22' stroke='%2346d6c4' stroke-width='3'/></svg>">
+</head>
+<body>
+
+<main id="setup">
+  <header>
+    <h1>Lane Shadow</h1>
+    <p>Watches the road and works out the steering it <em>would</em> ask for. It is not connected to the car and never steers. You drive.</p>
+  </header>
+  <p id="crash" class="note warn" hidden></p>
+  <p id="error" class="note bad" hidden role="alert"></p>
+
+  <section class="start">
+    <button id="go" class="primary">Start camera</button>
+    <label class="button">Analyse a video<input id="file" type="file" accept="video/*" hidden></label>
+    <p id="load" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Phone mount</h2>
+    <div class="fields">
+      <label>Camera height above road <span><input data-k="heightM" type="number" step="0.01" min="0.8" max="2"> m</span></label>
+      <label>Camera left of car's centre <span><input data-k="lateralM" type="number" step="0.01" min="-0.8" max="0.8"> m</span></label>
+      <label>Horizontal field of view <span><input data-k="hfovDeg" type="number" step="0.1" min="30" max="120"> °</span></label>
+      <label>Roll (lean) <span><input data-k="rollDeg" type="number" step="0.1" min="-15" max="15"> °</span></label>
+    </div>
+    <details>
+      <summary>Work out field of view with a tape measure</summary>
+      <p>Point the phone square at a wall. Measure the distance from lens to wall, and the width of wall visible from the left edge of the picture to the right edge.</p>
+      <div class="fields">
+        <label>Distance to wall <span><input id="tapeD" type="number" step="0.01" min="0.1"> m</span></label>
+        <label>Width visible <span><input id="tapeW" type="number" step="0.01" min="0.1"> m</span></label>
+      </div>
+      <button id="tape">Use this field of view</button>
+    </details>
+  </section>
+
+  <section>
+    <h2>Sensor check</h2>
+    <p>Do this parked. Turn sensors on, pan the phone a quarter turn to the <b>left</b>, and the reading should be close to 90° left.</p>
+    <div class="row"><button id="sensors">Turn on sensors</button><button id="zero" disabled>Zero the turn</button><button id="level" disabled>Save roll (parked on level ground)</button></div>
+    <p id="levelMsg" role="status"></p>
+    <dl id="readout" class="readout">
+      <div><dt>Turned</dt><dd id="sTurn">–</dd></div><div><dt>Roll</dt><dd id="sRoll">–</dd></div>
+      <div><dt>Pitch</dt><dd id="sPitch">–</dd></div><div><dt>GPS speed</dt><dd id="sGps">–</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <details>
+      <summary>Car and advanced settings</summary>
+      <div class="fields">
+        <label>Steering ratio <span><input data-k="steerRatio" type="number" step="0.1" min="8" max="25"> :1</span></label>
+        <label>Wheelbase <span><input data-k="wheelbaseM" type="number" step="0.001" min="2" max="4"> m</span></label>
+        <label>Detail <span><select data-k="size"><option value="320x128">Fast, 320×128</option><option value="480x192">Normal, 480×192</option><option value="640x256">Fine, 640×256</option></select></span></label>
+        <label>GPU <span><select data-k="backend"><option value="">Automatic</option><option value="webgpu">WebGPU</option><option value="webgl">WebGL</option></select></span></label>
+        <label>Assumed speed for videos <span><input data-k="replayMph" type="number" step="1" min="0" max="90"> mph</span></label>
+        <label>Videos: analyse every frame (slow computer) <span><input data-k="stepped" type="checkbox"></span></label>
+      </div>
+    </details>
+  </section>
+</main>
+
+<main id="drive" hidden>
+  <div id="view"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+  <aside>
+    <div id="state" class="state" role="status">Starting</div>
+    <div class="big"><small>Would ask for</small><b id="req">–</b></div>
+    <canvas id="bar" height="44" aria-hidden="true"></canvas>
+    <div class="big second"><small>You are steering</small><b id="drv">–</b></div>
+    <dl class="stats">
+      <div><dt>Speed</dt><dd id="spd">–</dd></div><div><dt>In lane</dt><dd id="off">–</dd></div>
+      <div><dt>Car ahead</dt><dd id="lead">–</dd></div><div><dt>Frames</dt><dd id="perf">–</dd></div>
+    </dl>
+    <div class="actions"><button id="wrong">Lane is wrong</button><button id="end">End</button></div>
+    <p class="shadow">Shadow mode. Not steering.</p>
+  </aside>
+  <p id="rotate">Turn the phone sideways</p>
+</main>
+
+<main id="report" hidden>
+  <header><h1 id="verdict"></h1><p id="rsum"></p></header>
+  <div class="scroll"><table id="gates"><thead><tr><th>Check</th><th>Result</th><th>Need</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="row"><button id="share" class="primary">Save log and report</button><button id="copy">Copy report</button><button id="again">New session</button></div>
+  <pre id="rtext"></pre>
+</main>
+
+<script src="vendor/tf.min.js"></script>
+<script src="vendor/tf-backend-webgpu.min.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
