@@ -1,6 +1,6 @@
 # Lane Shadow
 
-Step 1 of a DIY lane-centering project for a 2015 Lexus ES 300h: an iPhone web page that watches the
+Step 1 of a DIY lane-centering project for a 2016 Lexus ES 300h: an iPhone web page that watches the
 road and works out the steering angle it *would* ask for. **It is not connected to the car and has no
 code that could drive a motor.** You drive; it takes notes.
 

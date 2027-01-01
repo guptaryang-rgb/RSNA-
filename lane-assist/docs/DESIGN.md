@@ -88,8 +88,8 @@ is twitchy on a noisy camera heading; PID on offset alone lags in curves.
 
 | Parameter | Default | Confidence |
 |---|---|---|
-| Wheelbase | 2.819 m | Published spec for the 2015 ES |
-| Steering ratio | 16.0 | Borrowed from comma's opendbc entry for the 2017–18 ES. **Not confirmed for 2015**; the test protocol measures it |
+| Wheelbase | 2.819 m | Published spec for this generation of ES |
+| Steering ratio | 16.0 | Borrowed from comma's opendbc entry for the 2017–18 ES. **Not confirmed for 2016**; the test protocol measures it |
 | Understeer `Kus` | 0.0045 rad/(m/s²) | Typical front-drive sedan. Assumed |
 
 ### Limiter

@@ -3,8 +3,8 @@
 const DEG = 180 / Math.PI;
 
 export const VEHICLE = {
-  wheelbaseM: 2.819,        // published, 2015 ES
-  steerRatio: 16.0,         // opendbc value for the 2017-18 ES; NOT confirmed for 2015, see test B4
+  wheelbaseM: 2.819,        // published, 2013-18 ES
+  steerRatio: 16.0,         // opendbc value for the 2017-18 ES; NOT confirmed for 2016, see test B4
   understeer: 0.0045,       // rad per m/s², typical front-drive sedan, assumed
   camToRearAxleM: 1.8,      // windshield camera ahead of rear axle, approximate
 };

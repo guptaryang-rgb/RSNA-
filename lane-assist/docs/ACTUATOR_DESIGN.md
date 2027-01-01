@@ -103,6 +103,11 @@ and never trusts the sender's.
 ## The steps
 
 ### Phase 0: free checks that can end the project early
+0. **Check whether the car already has steering assist.** On the 2016 ES 300h, Lexus sold radar cruise
+   in an optional package *with* Lane Departure Alert with Steering Assist. Look for an LDA switch, a
+   camera at the top of the windshield, and "Steering Assist" in the settings. If it is there, the
+   car's own power steering can already take steering commands, and a motor on the rim is the wrong
+   approach.
 1. **Finish the phone app's 20-minute heat test** (A5 in `TEST_PROTOCOL.md`). No usable phone, no
    reason to buy a motor.
 2. **Measure your steering effort.** Empty lot, car on, 10–15 mph. The driver steers and stays ready;
@@ -174,18 +179,26 @@ Carmakers solve this with duplicate sensors, processors and power, and years of 
 ## The car mount: not designed yet, on purpose
 
 1. **The driver's knee airbag.** The brief says the bottom of the wheel is out of the airbag path.
-   That is true for the one in the wheel, but 2015 ES listings also show a **driver's knee airbag**,
-   which fires from the lower dash into the space a bracket under the column would fill. Lexus
-   manuals warn against attaching anything there because it can become a projectile. Check your own
-   car: look for an *SRS AIRBAG* mark on the panel below the column, and the airbag page in the
-   owner's manual.
+   That is true for the one in the wheel, but this generation of ES also has a **driver's knee
+   airbag**, which fires from the lower dash into the space a bracket under the column would fill.
+   Lexus manuals warn against attaching anything there because it can become a projectile.
 2. **The column moves.** If yours has power tilt and telescope with easy exit, it drives itself away
    when you switch off. Anything clamped to it or wedged near it must allow for that.
-3. **The plastic shroud** is thin and clipped together. Whether it can take the push needs measuring.
+3. **The rim is not one material.** Measured from a photo of the wood-trimmed wheel, the leather at the
+   bottom only reaches about 19° each way; beyond that is varnished wood, which grips differently. The
+   leather at the sides reaches about 30° each way. On this wheel a bottom roller must be limited to
+   about 15°, and T1 must be repeated on the real wheel.
+4. **The plastic shroud** is thin and clipped together, so it is not a mount.
 
-To design it I need photos of the area from the driver's door and footwell, the measurements from
-step 3, and the airbag check. It may come out that no position is acceptable. If so, the bench rig is
-the finished project.
+| Position | Problem | Verdict |
+|---|---|---|
+| Under the column, bottom of the rim | Knee airbag, driver's knees, above the pedals | No |
+| Windshield or dash, top of the rim | Front airbag path, blocks the view | No |
+| Base strapped to the centre armrest, arm to the right side of the rim | Edge of the front airbag, and it is where the right hand goes. Gear lever and start button must stay reachable | Least bad. Closed lot only, removed for the drive home |
+
+Designing that last one needs measurements from the car: armrest to rim, rim height above the
+armrest, and the space left around the gear lever. It may still come out that it isn't acceptable. If
+so, the bench rig is the finished project.
 
 ## Parts for the bench rig
 
@@ -215,5 +228,6 @@ Buy the luggage scale first. It decides whether you need the rest.
 - Friction-roller steering as a product: [Trimble EZ-Steer](https://agriculture.trimble.com/product/ez-steer-assisted-steering-system)
 - 50 N override limit: [UN R79 amendment text](https://www.marklines.com/statics/unece/pdf_201901/R079r3am2e.pdf), paragraph 5.1.6.2.8 (not
   checked against the 2025 consolidated version)
-- Knee airbags on the 2015 ES: [CarExpert listing](https://www.carexpert.com.au/lexus/es/2015/sports-luxury/safety-and-security) (Australian market; confirm on your car)
-- "Do not attach" warning: [Lexus ES 350 manual](https://www.manualslib.com/manual/1216584/Lexus-Es-350.html?page=94) (a related model, not the 2015 ES 300h)
+- Steering assist packaged with radar cruise on the 2016 ES 300h: [Lexus announcement](https://pressroom.lexus.com/releases/2016+lexus+es+300h+luxury+look.htm)
+- Ten airbags including the driver's knee, this generation: [Lexus 2013 ES announcement](https://pressroom.lexus.com/2013-lexus-es350-es300h-hybrid-enhanced-handling-signature-design/)
+- "Do not attach" warning: [Lexus ES 350 manual](https://www.manualslib.com/manual/1216584/Lexus-Es-350.html?page=94) (a related model, not the 2016 ES 300h)

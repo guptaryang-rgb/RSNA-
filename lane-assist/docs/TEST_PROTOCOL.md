@@ -33,7 +33,7 @@ If A3 reads 90° *right*, stop: every steering comparison would be backwards.
 | B4 | **Steering ratio.** Big empty lot, 12–15 mph, hold the wheel at exactly 90° (tape a mark at the top) for 5 seconds in a steady circle. Passenger reads "You are steering". Once left, once right | Both readings | Within 15% of each other |
 
 From B4, the real ratio is `16 × 90 ÷ (average reading)`. Put it in the advanced settings. The
-default of 16 comes from the 2017–18 ES and is not confirmed for a 2015.
+default of 16 comes from the 2017–18 ES and is not confirmed for a 2016.
 
 ## Part C: normal driving, daylight, dry
 
