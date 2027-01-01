@@ -6,6 +6,7 @@ code that could drive a motor.** You drive; it takes notes.
 
 - [`docs/TEST_PROTOCOL.md`](docs/TEST_PROTOCOL.md): what to test, which numbers to report, what counts as passing
 - [`docs/DESIGN.md`](docs/DESIGN.md): how it works and why it is built this way
+- [`docs/ACTUATOR_DESIGN.md`](docs/ACTUATOR_DESIGN.md): step 2, the table-top rig that turns a spare steering wheel (design only)
 
 ## Opening it on the iPhone
 

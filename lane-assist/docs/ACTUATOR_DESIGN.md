@@ -1,0 +1,209 @@
+# Step 2 design: moving the steering wheel
+
+A motor turns a rubber roller; the roller presses on the steering wheel's rim and nudges it. It is
+the same idea as Trimble's EZ-Steer for tractors, which has been sold for years. This document covers
+a **table-top rig with a spare steering wheel**. Nothing here is ready to go in the car, and the
+section on the car explains what is missing and why.
+
+The 3D model and assembly steps live in the *Steering nudge bench rig* design. This file covers the
+forces, electronics, software, tests and stages.
+
+## The idea that keeps it overridable
+
+Three separate things each cap what it can do. None relies on the others, and two are not software.
+
+| Cap | Set by | Limits the push at the rim to |
+|---|---|---|
+| The roller slips | Spring, with a stop so it can't be over-tightened | about 28 N (35 N spring, grippy rubber) |
+| Motor current limit | A resistor on the motor driver | about 33 N, even if the roller were glued on |
+| Slow gearing | 100:1 gearbox | Speed, not force: about 80°/s flat out |
+
+For comparison, the UN rule for factory lane-keeping (R79) says a driver must be able to override
+with no more than 50 N at the rim. This is meant to stay well under that, and test T2 checks it.
+
+**And it is meant to fall away when power is lost.** An electromagnet holds the roller against the
+wheel. Cut the power for any reason and the magnet should let go, and a spring and gravity should
+drop the roller at least 10 mm clear. A seized gearbox then can't hold the wheel either. Re-arming is
+done by hand, so it can't re-engage itself after a fault.
+
+This changes the original brief, which relied on slip alone. Slip doesn't help if something jams.
+
+## Sizing
+
+Wheel radius 0.19 m, roller radius 0.025 m, so the roller turns 7.6 times per turn of the wheel.
+
+| Spring force | Worn or oily rim (μ 0.4) | Normal (μ 0.6) | Grippy (μ 0.8) |
+|---|---|---|---|
+| 20 N | 1.5 Nm | 2.3 Nm | 3.0 Nm |
+| 30 N | 2.3 Nm | 3.4 Nm | 4.6 Nm |
+| 35 N (stop) | 2.7 Nm | 4.0 Nm | 5.3 Nm |
+
+So the brief's 2–4 Nm is reachable, but **only count on about 2.5 Nm**, because rubber on leather
+varies that much.
+
+Motor: 12 V, 37 mm, 100:1 gearmotor with encoder (Pololu 37D class). Worst-case slip needs 0.7 Nm at
+the roller, roughly 20% of what such a motor can do, at about 1.3 A. Set the driver's hardware limit
+to **1.5 A**. Confirm speed (about 100 rpm) and stall figures (about 34 kg·cm, 5.5 A) on the listing
+before buying; the calculations above assume them.
+
+**The roller slips, so the motor's own encoder does not tell you where the steering wheel is.** A
+small sprung idler wheel with its own encoder rides on the rim and measures the real movement. The
+difference between the two is also the best sign that somebody has grabbed the wheel.
+
+## Electronics
+
+```
+12 V bench supply (limit 3 A)
+  └─ 3 A fuse ─ STOP button ─ hold-to-run switch ─ watchdog relay ─┬─ motor driver ─ motor
+                (latching,     (let go = off)      (drops if the   └─ holding magnet
+                 normally                           ESP32 stalls)
+                 closed)
+USB power ─ ESP32 (stays alive after a cut, so it can record why)
+              in:  motor encoder, idler encoder, shaft angle sensor, motor current, STOP/hold state
+              out: motor speed + direction, watchdog pulse, status light
+              link: USB cable to a laptop on the bench
+```
+
+- All three contacts are **in series with the motor and magnet power**. None asks the software.
+- The watchdog is a small timer chip (74HC123 or similar) that the ESP32 must pulse every 20 ms. If
+  the pulses stop for 100 ms, the relay drops. A crashed or looping program is meant to end that way.
+- Put a TVS or Zener clamp across the magnet coil, not a plain diode. A plain diode keeps current
+  circulating and the magnet hangs on noticeably longer.
+- Driver: pick one with a hardware-set current limit and a current output (DRV8874 type).
+
+## Software on the ESP32
+
+`OFF → READY → ARMED (roller pushed up by hand, switch held) → ACTIVE → FAULT`. FAULT latches, and
+the only way out is to re-arm by hand.
+
+200 times a second: read sensors → check every fault → limit the request → control angle → set the
+motor. The phone or laptop only ever sends *an angle it would like*. The ESP32 applies its own limits
+and never trusts the sender's.
+
+| Limit or fault | Value | Result |
+|---|---|---|
+| Requested angle | ±30° | Clipped |
+| Rate of change | 40°/s | Clipped |
+| No fresh request | 250 ms | Cut |
+| Roller moving, wheel not (or the reverse) | over 15°/s for 60 ms | Cut: hand on wheel, or slipping |
+| Motor current near its limit | over 1.2 A for 100 ms | Cut |
+| Wheel moving against the command | over 2° | Cut |
+| A sensor missing or giving nonsense | any | Cut |
+
+## The steps
+
+### Phase 0: free checks that can end the project early
+1. **Finish the phone app's 20-minute heat test** (A5 in `TEST_PROTOCOL.md`). No usable phone, no
+   reason to buy a motor.
+2. **Measure your steering effort.** Empty lot, car on, 10–15 mph. The driver steers and stays ready;
+   a passenger hooks a luggage scale to the rim and pulls along it to turn the wheel 10°, then 20°.
+   **Go: 12 N (1.2 kg) or less. No-go: over 15 N**, because the roller can't promise that much.
+3. Measure your steering wheel: outside diameter, rim thickness, leather or wood at the bottom, and
+   whether the outside is truly round.
+
+### Phase 1: build the rig
+4. Get a spare wheel **without its airbag**. A used airbag is an explosive device; never buy, store or
+   dismantle one for this. A plain 380 mm leather aftermarket wheel works too.
+5. Build the base, post, shaft, friction drag and drive arm from the 3D design's steps.
+6. With no motor wired, set the spring: pull the rim with the luggage scale while holding the roller
+   still, and adjust until it slips at 15–28 N.
+
+### Phase 2: electronics, arm swung away from the wheel
+7. Wire the power chain first, with a lamp in place of the motor. Prove that STOP, releasing the
+   switch, and unplugging the ESP32 each put the lamp out.
+8. Add the magnet and prove that each of those three drops the arm.
+9. Add the motor and sensors. Check directions by hand-turning before powering anything.
+
+### Phase 3: bench tests
+
+| # | Test | Pass |
+|---|---|---|
+| T1 | Slip force at 12 positions round the rim | All 10–28 N |
+| T2 | Turn the wheel one-handed against it at full push | Under 30 N on the scale |
+| T3 | STOP, release switch, pull power: 20 times each. Film in slow motion | Roller clear within 0.25 s, 60 of 60 |
+| T4 | Kill the ESP32 (button that locks up the program), unplug the laptop: 20 each | Same, 40 of 40 |
+| T5 | Jam the roller, then cut power | Wheel turns freely |
+| T6 | Follow ±10° slow sweeps with the drag at 2 Nm | Within 2° |
+| T7 | Grab the wheel 50 times at random | Cut within 0.2 s, 50 of 50 |
+| T8 | Replay an hour of your own recorded drives | No false cuts, motor under 60 °C |
+| T9 | Repeat T1, T2 and T7 with the rim damp, dusty, and wiped with hand lotion | Weaker is fine. Missed grabs are not |
+
+T8 is where step 1 pays off: the phone app's `log.csv` has a `limited` column, which is exactly the
+stream of angles this rig would be asked for.
+
+**One failure in T3, T4, T5 or T7 means redesign, not retry.**
+
+### Phase 4: parked
+Only after every bench test passes, and after the car mount below is solved. Car in Park, steering
+powered, wheels straight. Repeat T2, T3, T4 and T7. Tyres on dry ground resist far more than when
+rolling, so expect the roller to slip.
+
+### Phase 5: closed lot
+Private, empty, nothing to hit within 50 m. Driver's hands at the wheel, passenger holding the
+hold-to-run switch. 10 mph first, 15 mph at most. Straight painted line first, then gentle bends.
+Remove the unit from the car before driving home.
+
+The phone app needs changes first: it gives no request below 11 mph, and it learns the phone's angle
+only above 22 mph.
+
+**This is where the project stops.** No public roads.
+
+## Why there is a speed cap
+
+Suppose a fault turns the wheel at full speed for a quarter of a second before everything lets go.
+That is 20° of steering wheel:
+
+| Speed | Sideways pull | Over the lane line in |
+|---|---|---|
+| 15 mph | 0.3 m/s² | about 2.4 s |
+| 65 mph | 2.8 m/s² | about 0.8 s |
+
+Same fault, same rig. At lot speed a driver has time to react. At highway speed most people would not.
+Carmakers solve this with duplicate sensors, processors and power, and years of testing.
+
+## The car mount: not designed yet, on purpose
+
+1. **The driver's knee airbag.** The brief says the bottom of the wheel is out of the airbag path.
+   That is true for the one in the wheel, but 2015 ES listings also show a **driver's knee airbag**,
+   which fires from the lower dash into the space a bracket under the column would fill. Lexus
+   manuals warn against attaching anything there because it can become a projectile. Check your own
+   car: look for an *SRS AIRBAG* mark on the panel below the column, and the airbag page in the
+   owner's manual.
+2. **The column moves.** If yours has power tilt and telescope with easy exit, it drives itself away
+   when you switch off. Anything clamped to it or wedged near it must allow for that.
+3. **The plastic shroud** is thin and clipped together. Whether it can take the push needs measuring.
+
+To design it I need photos of the area from the driver's door and footwell, the measurements from
+step 3, and the airbag check. It may come out that no position is acceptable. If so, the bench rig is
+the finished project.
+
+## Parts for the bench rig
+
+Prices are rough estimates, not quotes.
+
+| Part | Spec | About |
+|---|---|---|
+| Spare steering wheel, no airbag | 380 mm, leather | $40–100 |
+| Gearmotor with encoder | 12 V, 37 mm, 100:1, 6 mm shaft | $55–65 |
+| Motor driver | DRV8874 type, hardware current limit | $10–15 |
+| ESP32 board | Any with USB | $8–12 |
+| Rubber roller | 50 × 30 mm, soft (40–50 Shore A), 6 mm bore | $8–15 |
+| Holding electromagnet | 12 V, rated at least 100 N | $8–12 |
+| Idler encoder + shaft sensor | 2 × AS5600 with magnets | $8–12 |
+| STOP button | Latching mushroom, normally closed, rated for 5 A | $8–12 |
+| Hold-to-run switch | Momentary, normally open | $5–8 |
+| Watchdog | 74HC123, relay, transistor, diodes | $8 |
+| 12 V supply, fuse holder, 3 A fuses, wire | Current-limited bench supply preferred | $25–60 |
+| Shaft, 2 bearing blocks, hub, bolts, springs, plywood | See the 3D design | $40–60 |
+| Luggage scale | Reads newtons or kg | $10 |
+| **Total** | | **about $235–390** |
+
+Buy the luggage scale first. It decides whether you need the rest.
+
+## Sources
+
+- Friction-roller steering as a product: [Trimble EZ-Steer](https://agriculture.trimble.com/product/ez-steer-assisted-steering-system)
+- 50 N override limit: [UN R79 amendment text](https://www.marklines.com/statics/unece/pdf_201901/R079r3am2e.pdf), paragraph 5.1.6.2.8 (not
+  checked against the 2025 consolidated version)
+- Knee airbags on the 2015 ES: [CarExpert listing](https://www.carexpert.com.au/lexus/es/2015/sports-luxury/safety-and-security) (Australian market; confirm on your car)
+- "Do not attach" warning: [Lexus ES 350 manual](https://www.manualslib.com/manual/1216584/Lexus-Es-350.html?page=94) (a related model, not the 2015 ES 300h)
