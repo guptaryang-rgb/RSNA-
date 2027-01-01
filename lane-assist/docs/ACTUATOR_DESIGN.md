@@ -55,8 +55,8 @@ difference between the two is also the best sign that somebody has grabbed the w
 ```
 12 V bench supply (limit 3 A)
   └─ 3 A fuse ─ STOP button ─ hold-to-run switch ─ watchdog relay ─┬─ motor driver ─ motor
-                (latching,     (let go = off)      (drops if the   └─ holding magnet
-                 normally                           ESP32 stalls)
+                (latching,     (let go = off)      (drops if the   │   (through a 5 A Schottky diode)
+                 normally                           ESP32 stalls)  └─ holding magnet
                  closed)
 USB power ─ ESP32 (stays alive after a cut, so it can record why)
               in:  motor encoder, idler encoder, shaft angle sensor, motor current, STOP/hold state
@@ -69,9 +69,19 @@ USB power ─ ESP32 (stays alive after a cut, so it can record why)
   the pulses stop for 100 ms, the relay drops. A crashed or looping program is meant to end that way.
 - Put a TVS or Zener clamp across the magnet coil, not a plain diode. A plain diode keeps current
   circulating and the magnet hangs on noticeably longer.
+- **The diode feeding the motor driver is not optional.** Without it, the magnet's turn-off kick pulls
+  the driver's supply below ground, which can damage it, and the driver's stored charge keeps feeding
+  the magnet after the cut. Both slow the release.
+- The magnet stays on the whole time the rig is armed, so it gets warm. Feel it, and the plastic
+  around it, during the first hour of bench testing.
 - Driver: pick one with a hardware-set current limit and a current output (DRV8874 type).
 
+Timer values, current-limit resistors and pin numbers must be checked against the datasheets of the
+parts you actually buy.
+
 ## Software on the ESP32
+
+Not written yet. Leave the motor unplugged until it is.
 
 `OFF → READY → ARMED (roller pushed up by hand, switch held) → ACTIVE → FAULT`. FAULT latches, and
 the only way out is to re-arm by hand.
@@ -187,16 +197,16 @@ Prices are rough estimates, not quotes.
 | Gearmotor with encoder | 12 V, 37 mm, 100:1, 6 mm shaft | $55–65 |
 | Motor driver | DRV8874 type, hardware current limit | $10–15 |
 | ESP32 board | Any with USB | $8–12 |
-| Rubber roller | 50 × 30 mm, soft (40–50 Shore A), 6 mm bore | $8–15 |
+| Rubber roller and coupling | 50 × 30 mm, soft (40–50 Shore A), 8 mm bore, plus a 6-to-8 mm shaft coupling | $14–25 |
 | Holding electromagnet | 12 V, rated at least 100 N | $8–12 |
 | Idler encoder + shaft sensor | 2 × AS5600 with magnets | $8–12 |
-| STOP button | Latching mushroom, normally closed, rated for 5 A | $8–12 |
+| STOP button, 5 A Schottky diode | Latching mushroom, normally closed, rated for 5 A | $9–13 |
 | Hold-to-run switch | Momentary, normally open | $5–8 |
 | Watchdog | 74HC123, relay, transistor, diodes | $8 |
 | 12 V supply, fuse holder, 3 A fuses, wire | Current-limited bench supply preferred | $25–60 |
 | Shaft, 2 bearing blocks, hub, bolts, springs, plywood | See the 3D design | $40–60 |
 | Luggage scale | Reads newtons or kg | $10 |
-| **Total** | | **about $235–390** |
+| **Total** | | **about $240–400** |
 
 Buy the luggage scale first. It decides whether you need the rest.
 
