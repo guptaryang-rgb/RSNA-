@@ -8,6 +8,10 @@ section on the car explains what is missing and why.
 The 3D model and assembly steps live in the *Steering nudge bench rig* design. This file covers the
 forces, electronics, software, tests and stages.
 
+> **Not ready to build.** A safety check found that the arm can't be re-armed by hand as drawn: with the
+> roller on the rim, the magnet still has to lift a steel disc 3 mm, and by estimate it can't pull
+> that far. It needs a small hand lever first. Don't buy parts yet.
+
 ## The idea that keeps it overridable
 
 Three separate things each cap what it can do. None relies on the others, and two are not software.
@@ -23,10 +27,15 @@ with no more than 50 N at the rim. This is meant to stay well under that, and te
 
 **And it is meant to fall away when power is lost.** An electromagnet holds the roller against the
 wheel. Cut the power for any reason and the magnet should let go, and a spring and gravity should
-drop the roller at least 10 mm clear. A seized gearbox then can't hold the wheel either. Re-arming is
+drop the roller clear (about 15 mm in the model). A seized gearbox then can't hold the wheel either. Re-arming is
 done by hand, so it can't re-engage itself after a fault.
 
 This changes the original brief, which relied on slip alone. Slip doesn't help if something jams.
+
+Two rules follow:
+- **Never wedge, tie or bolt the arm up.** That removes the only protection against a jam.
+- **It is only meant to let go when it hangs upright below the rim.** By estimate, at the side of the
+  rim less than half the release force is left, and above the rim gravity would hold it on.
 
 ## Sizing
 
@@ -36,7 +45,9 @@ Wheel radius 0.19 m, roller radius 0.025 m, so the roller turns 7.6 times per tu
 |---|---|---|---|
 | 20 N | 1.5 Nm | 2.3 Nm | 3.0 Nm |
 | 30 N | 2.3 Nm | 3.4 Nm | 4.6 Nm |
-| 35 N (stop) | 2.7 Nm | 4.0 Nm | 5.3 Nm |
+| 35 N | 2.7 Nm | 4.0 Nm | 5.3 Nm |
+
+The model's spring adjusts from about 19 to 32 N.
 
 So the brief's 2–4 Nm is reachable, but **only count on about 2.5 Nm**, because rubber on leather
 varies that much.
@@ -72,8 +83,14 @@ USB power ─ ESP32 (stays alive after a cut, so it can record why)
 - **The diode feeding the motor driver is not optional.** Without it, the magnet's turn-off kick pulls
   the driver's supply below ground, which can damage it, and the driver's stored charge keeps feeding
   the magnet after the cut. Both slow the release.
-- The magnet stays on the whole time the rig is armed, so it gets warm. Feel it, and the plastic
-  around it, during the first hour of bench testing.
+- The magnet stays on the whole time the rig is armed. Use one of 6 W or less. Its plate could still
+  reach 50–70 °C, enough to burn, so mark it HOT.
+- Put 10 kΩ from the watchdog chip's input to ground. Without it, that wire floats while the ESP32
+  resets or is being programmed, and stray noise could keep the relay on.
+- Put a third clamp (P6KE18CA) across the motor driver's supply, and use a 35 V capacitor there. The
+  series diode traps braking energy, which can otherwise overvolt the driver.
+- The relay contact sees a surge each time it closes onto that capacitor, and a welded contact gives no
+  sign. That is why the reset test below is repeated before every session.
 - Driver: pick one with a hardware-set current limit and a current output (DRV8874 type).
 
 Timer values, current-limit resistors and pin numbers must be checked against the datasheets of the
@@ -82,6 +99,16 @@ parts you actually buy.
 ## Software on the ESP32
 
 Not written yet. Leave the motor unplugged until it is.
+
+The wiring tests only need this. It pulses the watchdog and does nothing else. It has not been run on
+hardware. The pulses come from the main loop on purpose, so that a hang stops them; don't move them to
+a hardware timer, and never bridge the relay to get round a missing program.
+
+```cpp
+const int PULSE = 33;
+void setup() { pinMode(PULSE, OUTPUT); }
+void loop()  { digitalWrite(PULSE, HIGH); delay(10); digitalWrite(PULSE, LOW); delay(10); }
+```
 
 `OFF → READY → ARMED (roller pushed up by hand, switch held) → ACTIVE → FAULT`. FAULT latches, and
 the only way out is to re-arm by hand.
@@ -110,9 +137,12 @@ and never trusts the sender's.
    approach.
 1. **Finish the phone app's 20-minute heat test** (A5 in `TEST_PROTOCOL.md`). No usable phone, no
    reason to buy a motor.
-2. **Measure your steering effort.** Empty lot, car on, 10–15 mph. The driver steers and stays ready;
-   a passenger hooks a luggage scale to the rim and pulls along it to turn the wheel 10°, then 20°.
-   **Go: 12 N (1.2 kg) or less. No-go: over 15 N**, because the roller can't promise that much.
+2. **Get a rough idea of your steering effort (optional).** An earlier version of this step had a
+   passenger hook a scale to the rim at 10–15 mph. **Don't do that:** it puts a metal hook and an arm in
+   front of a live airbag in a moving car. If you do measure it: empty lot, 50 m clear, walking pace,
+   both belted, a soft cloth loop round the rim on the passenger's side, and nothing across the middle
+   of the wheel. 12 N (1.2 kg) or less suits the roller; over 15 N is more than it can promise. Effort
+   changes with speed, so this is only a guide.
 3. Measure your steering wheel: outside diameter, rim thickness, leather or wood at the bottom, and
    whether the outside is truly round.
 
@@ -136,7 +166,7 @@ and never trusts the sender's.
 | T1 | Slip force at 12 positions round the rim | All 10–28 N |
 | T2 | Turn the wheel one-handed against it at full push | Under 30 N on the scale |
 | T3 | STOP, release switch, pull power: 20 times each. Film in slow motion | Roller clear within 0.25 s, 60 of 60 |
-| T4 | Kill the ESP32 (button that locks up the program), unplug the laptop: 20 each | Same, 40 of 40 |
+| T4 | Lock up the program, unplug the laptop: 20 each. Then hold the ESP32's reset button with the switch held, before every session | Same, 40 of 40. Nothing comes on during a reset |
 | T5 | Jam the roller, then cut power | Wheel turns freely |
 | T6 | Follow ±10° slow sweeps with the drag at 2 Nm | Within 2° |
 | T7 | Grab the wheel 50 times at random | Cut within 0.2 s, 50 of 50 |
@@ -194,7 +224,7 @@ Carmakers solve this with duplicate sensors, processors and power, and years of 
 |---|---|---|
 | Under the column, bottom of the rim | Knee airbag, driver's knees, above the pedals | No |
 | Windshield or dash, top of the rim | Front airbag path, blocks the view | No |
-| Base strapped to the centre armrest, arm to the right side of the rim | Edge of the front airbag, and it is where the right hand goes. Gear lever and start button must stay reachable | Least bad. Closed lot only, removed for the drive home |
+| Base strapped to the centre armrest, arm to the right side of the rim | Edge of the front airbag, and it is where the right hand goes. Gear lever and start button must stay reachable. **The fall-away release would barely work in this position** | Least bad, but it needs a different release first. Closed lot only, removed for the drive home |
 
 Designing that last one needs measurements from the car: armrest to rim, rim height above the
 armrest, and the space left around the gear lever. It may still come out that it isn't acceptable. If
@@ -211,7 +241,7 @@ Prices are rough estimates, not quotes.
 | Motor driver | DRV8874 type, hardware current limit | $10–15 |
 | ESP32 board | Any with USB | $8–12 |
 | Rubber roller and coupling | 50 × 30 mm, soft (40–50 Shore A), 8 mm bore, plus a 6-to-8 mm shaft coupling | $14–25 |
-| Holding electromagnet | 12 V, rated at least 100 N | $8–12 |
+| Holding electromagnet | 12 V, 6 W or less, rated at least 250 N | $8–12 |
 | Idler encoder + shaft sensor | 2 × AS5600 with magnets | $8–12 |
 | STOP button, 5 A Schottky diode | Latching mushroom, normally closed, rated for 5 A | $9–13 |
 | Hold-to-run switch | Momentary, normally open | $5–8 |
@@ -221,7 +251,7 @@ Prices are rough estimates, not quotes.
 | Luggage scale | Reads newtons or kg | $10 |
 | **Total** | | **about $240–400** |
 
-Buy the luggage scale first. It decides whether you need the rest.
+Buy nothing until the re-arm lever is designed and you know whether the car already has steering assist.
 
 ## Sources
 
