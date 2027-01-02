@@ -1,0 +1,7 @@
+{
+  "name": "lane-assist-shadow",
+  "private": true,
+  "type": "module",
+  "description": "Shadow-mode lane-centering perception app. No actuator output.",
+  "scripts": { "test": "node --test tests/*.test.mjs" }
+}
