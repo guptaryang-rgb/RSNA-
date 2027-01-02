@@ -194,10 +194,9 @@ const spread = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floo
  * the road when pitch is right), then averaging the vanishing point while driving straight.
  */
 export class MountCalibrator {
-  static NEED = 200;
-  constructor({ coarse = true } = {}) { this.stage = coarse ? 'coarse' : 'fine'; this.guesses = []; this.vp = []; this.sinceUpdate = 0; }
-  get ready() { return this.stage === 'fine' && this.vp.length >= MountCalibrator.NEED; }
-  get progress() { return this.stage === 'coarse' ? 0 : Math.min(1, this.vp.length / MountCalibrator.NEED); }
+  constructor({ coarse = true, need = 200 } = {}) { this.need = need; this.stage = coarse ? 'coarse' : 'fine'; this.guesses = []; this.vp = []; this.sinceUpdate = 0; }
+  get ready() { return this.stage === 'fine' && this.vp.length >= this.need; }
+  get progress() { return this.stage === 'coarse' ? 0 : Math.min(1, this.vp.length / this.need); }
 
   /** Returns {pitchDeg, yawDeg, restart?} when the camera should be updated, else null. */
   update({ mask, w, h, crop, cam, lane, speed, yawRate }) {
@@ -235,7 +234,7 @@ export class MountCalibrator {
     const { pitchDeg, yawDeg } = cam.with({ rollDeg: 0 }).anglesFromVanishingPoint(u + cam.w / 2, v + cam.h / 2);
     if (Math.abs(pitchDeg - cam.pitchDeg) > 4 || Math.abs(yawDeg - cam.yawDeg) > 4) return null;
     this.vp.push([pitchDeg, yawDeg]); if (this.vp.length > 1500) this.vp.shift();
-    if (++this.sinceUpdate < 40) return null;
+    if (++this.sinceUpdate < Math.min(40, this.need / 2)) return null;
     this.sinceUpdate = 0;
     return { pitchDeg: median(this.vp.map(p => p[0])), yawDeg: median(this.vp.map(p => p[1])) };
   }

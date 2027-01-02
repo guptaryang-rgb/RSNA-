@@ -1,13 +1,15 @@
-// Wires camera -> network -> pipeline -> screen and log. There is no output to any hardware.
+// Wires camera -> network -> pipeline -> screen and log. In a car there is no output to any hardware.
+// Only the table demo (a phone watching a screen, or a video file) can drive the small printed wheel.
 import { Camera } from './geometry.js';
 import { LaneNet } from './net.js';
 import { Pipeline } from './pipeline.js';
 import { mountAngles } from './motion.js';
 import { Sensors, WakeLock, now, openCamera, screenAngle } from './sensors.js';
 import { drawOverlay, drawBar, angle } from './hud.js';
+import { MotorLink } from './link.js';
 
 const $ = id => document.getElementById(id), MPH = 2.23694, CARS_EVERY = 3, STALE_S = 0.5, MAX_SHOTS = 15;
-const DEFAULTS = { heightM: 1.30, lateralM: 0, hfovDeg: 65, rollDeg: 0, steerRatio: 16, wheelbaseM: 2.819, size: '480x192', backend: '', replayMph: 60, stepped: false };
+const DEFAULTS = { heightM: 1.30, lateralM: 0, hfovDeg: 65, rollDeg: 0, steerRatio: 16, wheelbaseM: 2.819, size: '480x192', backend: '', replayMph: 60, stepped: false, demoFovDeg: 80, demoGain: 3 };
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const cfg = { ...DEFAULTS, ...store.get('lane.cfg', {}) };
 const query = new URLSearchParams(location.search);
@@ -15,6 +17,7 @@ for (const k of Object.keys(DEFAULTS)) if (query.has(k)) cfg[k] = typeof DEFAULT
 
 const sensors = new Sensors(), wake = new WakeLock(), video = $('video');
 let net = null, netKey = null, run = null;
+const motor = new MotorLink({ onChange: s => { $('motor').textContent = { off: 'Connect motor', connecting: 'Connecting…', on: 'Motor connected' }[s]; } });
 const show = id => { for (const m of ['setup', 'drive', 'report']) $(m).hidden = m !== id; scrollTo(0, 0); };
 const fail = e => { console.error(e); const n = e?.name; $('error').textContent = n === 'NotAllowedError' ? 'Camera access was refused. Allow it in Settings › Apps › Safari › Camera, then reload.' : n === 'NotFoundError' ? 'No camera found on this device.' : e?.message ?? String(e); $('error').hidden = false; };
 
@@ -61,7 +64,7 @@ async function begin(source) {
   try {
     if (!source.replay) {
       if (!window.isSecureContext) throw new Error('The camera only works when this page is opened over https.');
-      await sensors.start();                       // first, while the tap still counts for iOS
+      if (!source.demo) await sensors.start();                       // first, while the tap still counts for iOS
       video.srcObject = await openCamera();
       const track = video.srcObject.getVideoTracks()[0]; source.label = track.label;
       track.onended = () => run?.pipe.session.event(now() - run.t0, 'camera lost');
@@ -77,10 +80,13 @@ function start(source) {
   const [w, h] = cfg.size.split('x').map(Number), grab = new OffscreenCanvas(w, h), t0 = now();
   const info = { page: '1.0', source: source.replay ? 'video file' : source.label, camera: `${video.videoWidth}x${video.videoHeight}`, network: `${cfg.size} on ${net.backend}${net.fast ? '' : ' (slow path)'}, self-test error ${net.selfTest.toFixed(3)}`,
     mount: `height ${cfg.heightM} m, lateral ${cfg.lateralM} m, fov ${cfg.hfovDeg}°, roll ${cfg.rollDeg}°`, car: `ratio ${cfg.steerRatio}, wheelbase ${cfg.wheelbaseM} m`, browser: navigator.userAgent.replaceAll(',', ';') };
+  if (source.demo) info.replay = `table demo, ${cfg.replayMph} mph assumed, gain ${cfg.demoGain}`;
   if (source.replay) info.replay = `${cfg.replayMph} mph assumed${cfg.stepped ? ', every frame' : ''}`;
   if (prev && !prev.clean) info['previous session'] = `stopped by itself after ${((prev.last - prev.start) / 60000).toFixed(1)} min`;
   run = { source, w, h, t0, n: 0, lastT: null, lastDone: now(), fps: 0, shots: [], alive: true, ctx: grab.getContext('2d', { willReadFrequently: true }), wall: Date.now(), beat: 0,
-    pipe: new Pipeline({ mount: cfg, aspect: video.videoHeight / video.videoWidth, car: { steerRatio: cfg.steerRatio, wheelbaseM: cfg.wheelbaseM }, info }) };
+    pipe: new Pipeline({ mount: source.demo ? { ...cfg, hfovDeg: cfg.demoFovDeg, rollDeg: 0, lateralM: 0 } : cfg, aspect: video.videoHeight / video.videoWidth, car: { steerRatio: cfg.steerRatio, wheelbaseM: cfg.wheelbaseM }, info, learnFrames: source.demo ? 60 : 200 }) };
+  $('motor').hidden = !(source.demo || source.replay); $('wrong').hidden = !$('motor').hidden;      // never offered in a car session
+  document.querySelector('.shadow').textContent = source.demo ? 'Table demo. Never in a car.' : 'Shadow mode. Not steering.';
   show('drive'); wake.hold(); loop(run);
 }
 
@@ -99,7 +105,7 @@ async function loop(r) {
     const seen = now(), t = r.source.replay ? video.currentTime : seen - r.t0;
     if (r.lastT != null && t - r.lastT < 0.005) continue;                                    // same frame again
     const { w, h, pipe } = r, crop = pipe.cropFor(w, h), s = video.videoWidth / pipe.cam.w;
-    const speed = r.source.replay ? cfg.replayMph / MPH : sensors.speed(), yawRate = r.source.replay ? null : sensors.yawRate();
+    const fake = r.source.replay || r.source.demo, speed = fake ? cfg.replayMph / MPH : sensors.speed(), yawRate = fake ? null : sensors.yawRate();
     try {
       r.ctx.drawImage(video, 0, crop.top * s, video.videoWidth, crop.height * s, 0, 0, w, h);
       const { mask, heads } = await net.run(r.ctx.getImageData(0, 0, w, h).data, w, h, r.n % CARS_EVERY === 0);
@@ -107,7 +113,8 @@ async function loop(r) {
       const dt = r.lastT == null ? 0.05 : t - r.lastT, out = pipe.step({ mask, heads, w, h, crop, t, dt, speed, yawRate, latencyMs: (now() - seen) * 1000 });
       r.lastT = t; r.n++; r.lastDone = now(); r.fps += (1 / Math.max(dt, 0.001) - r.fps) * (r.n < 5 ? 1 : 0.1); r.out = out; errors = 0;
       draw(out, r);
-      if (!r.source.replay && r.lastDone - r.beat > 5) { r.beat = r.lastDone; store.set('lane.session', { start: r.wall, last: Date.now(), frames: r.n, clean: false }); }
+      if (fake) motor.send(out.limited, cfg.demoGain);
+      if (!fake && r.lastDone - r.beat > 5) { r.beat = r.lastDone; store.set('lane.session', { start: r.wall, last: Date.now(), frames: r.n, clean: false }); }
     } catch (e) {
       console.error(e); pipe.session.event(t, 'error ' + String(e?.message ?? e).slice(0, 80).replaceAll('\n', ' '));
       if (++errors >= 5) { finish(); fail(new Error('The GPU stopped responding, so the session was ended. The log up to that point was kept.')); return; }
@@ -130,6 +137,7 @@ function draw(o, r) {
 // Independent of the vision loop, but still in this tab: a display aid, not a safety device.
 setInterval(() => {
   if (!run?.alive || (run.source.replay && cfg.stepped) || now() - run.lastDone < STALE_S) return;
+  if (run.source.replay || run.source.demo) motor.send(null);
   setState('bad', 'Stale: no new frames'); $('req').textContent = '–'; drawBar($('bar'), null, null);
   $('overlay').getContext('2d').clearRect(0, 0, $('overlay').width, $('overlay').height);
 }, 100);
@@ -153,10 +161,11 @@ document.addEventListener('visibilitychange', () => {
 function finish() {
   if (!run?.alive) return;
   run.alive = false; wake.drop(); video.pause(); video.srcObject?.getTracks().forEach(t => t.stop());
-  if (!run.source.replay) store.set('lane.session', { start: run.wall, last: Date.now(), frames: run.n, clean: true });
+  if (!run.source.replay && !run.source.demo) store.set('lane.session', { start: run.wall, last: Date.now(), frames: run.n, clean: true });
+  motor.send(null);
   const s = run.pipe.session, m = s.summary(), v = $('verdict');
-  v.textContent = { PASS: 'Passed: ready for the bench step', FAIL: 'Not ready yet' }[m.verdict] ?? (m.verdict.startsWith('REPLAY') ? 'Video analysed' : 'Need more driving');
-  $('rsum').textContent = m.verdict.startsWith('REPLAY') ? 'Videos are for debugging. They never count toward the gates.' : `${m.minutes.toFixed(1)} of the 10 minutes needed, counted once calibrated and above 30 mph.`;
+  v.textContent = { PASS: 'Passed: ready for the bench step', FAIL: 'Not ready yet' }[m.verdict] ?? (m.verdict.startsWith('REPLAY') ? (run.source.demo ? 'Demo finished' : 'Video analysed') : 'Need more driving');
+  $('rsum').textContent = m.verdict.startsWith('REPLAY') ? 'Videos and table demos never count toward the gates.' : `${m.minutes.toFixed(1)} of the 10 minutes needed, counted once calibrated and above 30 mph.`;
   $('gates').tBodies[0].replaceChildren(...m.gates.map(g => {
     const tr = document.createElement('tr'); for (const x of [g.name, g.value == null ? '–' : `${+g.value.toFixed(2)} ${g.unit}`, `${g.need} ${g.unit}`, g.status]) tr.insertCell().textContent = x;
     tr.lastChild.dataset.g = g.status; return tr;
@@ -172,6 +181,8 @@ $('share').onclick = async () => {
 };
 $('again').onclick = () => { $('wrong').textContent = 'Lane is wrong'; show('setup'); };
 $('go').onclick = () => begin({ replay: false });
+$('demo').onclick = () => begin({ replay: false, demo: true });
+$('motor').onclick = () => motor.connect().catch(e => { $('motorMsg').textContent = e.message; $('motorMsg').hidden = false; setTimeout(() => { $('motorMsg').hidden = true; }, 9000); });
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) begin({ replay: true, url: URL.createObjectURL(f) }); };
 if (query.has('video')) { const u = new URL(query.get('video'), location.href); if (u.origin === location.origin) begin({ replay: true, url: u.href }); }
 window.__lane = { get run() { return run; } };

@@ -7,10 +7,10 @@ import { Session } from './report.js';
 
 export class Pipeline {
   /** mount: {hfovDeg, heightM, rollDeg, lateralM, pitchDeg?, yawDeg?}; car: overrides for VEHICLE */
-  constructor({ mount, aspect, car = {}, info = {} }) {
+  constructor({ mount, aspect, car = {}, info = {}, learnFrames = 200 }) {
     this.car = { ...VEHICLE, ...car };
     this.cam = new Camera({ ...mount, aspect });
-    this.tracker = new LaneTracker(); this.calibrator = new MountCalibrator();
+    this.tracker = new LaneTracker(); this.calibrator = new MountCalibrator({ need: learnFrames });
     this.limiter = new Limiter(undefined, this.car); this.leads = new LeadTracker();
     this.session = new Session(info);
   }

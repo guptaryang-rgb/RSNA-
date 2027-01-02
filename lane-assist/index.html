@@ -27,6 +27,12 @@
   </section>
 
   <section>
+    <h2>Table demo</h2>
+    <p>Point the phone at a driving video on a laptop, and the small printed wheel follows the lane. For a table only, never a car. On iPhone, open this page in the free Bluefy app so it can reach the motor.</p>
+    <button id="demo">Start table demo</button>
+  </section>
+
+  <section>
     <h2>Phone mount</h2>
     <div class="fields">
       <label>Camera height above road <span><input data-k="heightM" type="number" step="0.01" min="0.8" max="2"> m</span></label>
@@ -64,6 +70,8 @@
         <label>Wheelbase <span><input data-k="wheelbaseM" type="number" step="0.001" min="2" max="4"> m</span></label>
         <label>Detail <span><select data-k="size"><option value="320x128">Fast, 320×128</option><option value="480x192">Normal, 480×192</option><option value="640x256">Fine, 640×256</option></select></span></label>
         <label>GPU <span><select data-k="backend"><option value="">Automatic</option><option value="webgpu">WebGPU</option><option value="webgl">WebGL</option></select></span></label>
+        <label>Table demo: how much to exaggerate the wheel <span><input data-k="demoGain" type="number" step="0.5" min="0.5" max="8"> ×</span></label>
+        <label>Table demo: field of view <span><input data-k="demoFovDeg" type="number" step="1" min="40" max="130"> °</span></label>
         <label>Assumed speed for videos <span><input data-k="replayMph" type="number" step="1" min="0" max="90"> mph</span></label>
         <label>Videos: analyse every frame (slow computer) <span><input data-k="stepped" type="checkbox"></span></label>
       </div>
@@ -82,7 +90,8 @@
       <div><dt>Speed</dt><dd id="spd">–</dd></div><div><dt>In lane</dt><dd id="off">–</dd></div>
       <div><dt>Car ahead</dt><dd id="lead">–</dd></div><div><dt>Frames</dt><dd id="perf">–</dd></div>
     </dl>
-    <div class="actions"><button id="wrong">Lane is wrong</button><button id="end">End</button></div>
+    <div class="actions"><button id="wrong">Lane is wrong</button><button id="motor" hidden>Connect motor</button><button id="end">End</button></div>
+    <p id="motorMsg" class="motormsg" role="alert" hidden></p>
     <p class="shadow">Shadow mode. Not steering.</p>
   </aside>
   <p id="rotate">Turn the phone sideways</p>

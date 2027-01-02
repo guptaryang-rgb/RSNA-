@@ -1,8 +1,11 @@
 # Lane Shadow
 
 Step 1 of a DIY lane-centering project for a 2016 Lexus ES 300h: an iPhone web page that watches the
-road and works out the steering angle it *would* ask for. **It is not connected to the car and has no
-code that could drive a motor.** You drive; it takes notes.
+road and works out the steering angle it *would* ask for. **In a car it only
+watches: nothing it works out is sent anywhere.** You drive; it takes notes.
+
+A separate **table-demo mode** can turn a small printed steering wheel on a desk while the phone watches
+a driving video. See [`demo/`](demo/README.md).
 
 - [`docs/TEST_PROTOCOL.md`](docs/TEST_PROTOCOL.md): what to test, which numbers to report, what counts as passing
 - [`docs/DESIGN.md`](docs/DESIGN.md): how it works and why it is built this way
@@ -39,6 +42,7 @@ so it can learn the camera angle.
 | `src/lead.js`, `motion.js` | Car ahead; turn rate from the phone's sensors |
 | `src/pipeline.js` | One frame in, one decision and log row out |
 | `src/report.js` | The numbers and the pass/fail gates |
+| `src/link.js`, `demo/` | Table demo only: Bluetooth link and the ESP32 program for the small printed wheel |
 | `src/net.js`, `selftest.js` | Runs the network on the phone's GPU and checks the GPU gets it right |
 | `src/app.js`, `hud.js`, `sensors.js` | Screens, drawing, camera/GPS/motion |
 | `tools/convert_yolop.py` | Rebuilds `model/` from the original YOLOP weights |

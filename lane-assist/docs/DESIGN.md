@@ -1,6 +1,7 @@
 # Step 1 design: Safari shadow-mode app
 
-Status: step 1 of 5 in the validation order. **This app has no actuator output of any kind.** It
+Status: step 1 of 5 in the validation order. **In a car session this app has no actuator output of any kind.**
+(The table demo in `../demo/` is a separate mode, for a printed wheel on a desk.) It
 watches, computes the steering angle it *would* ask for, compares that with what the driver
 actually did, and logs the result.
 
